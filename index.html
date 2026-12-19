@@ -1,3 +1,7 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>気象データ解析システム</title>
 <style>
@@ -47,6 +51,31 @@ button{
     color:#0066cc;
 }
 
+.calculationHeader{
+    display:flex;
+    align-items:center;
+    gap:15px;
+    flex-wrap:wrap;
+    margin-top:20px;
+}
+
+.calculationHeader h2{
+    margin:0;
+}
+
+#mainFormula{
+    width:300px;
+    max-width:90%;
+    padding:8px;
+    font-size:16px;
+}
+
+.resultCell{
+    text-align:center;
+    font-weight:bold;
+    color:#0066cc;
+}
+
 </style>
 </head>
 <body>
@@ -59,7 +88,7 @@ button{
 <thead>
 <tr>
 <th>No.</th>
-<th>雨量(mm)</th>
+<th>降水量(mm)</th>
 <th>風速(m/s)</th>
 <th>温度(℃)</th>
 <th>湿度(%)</th>
@@ -101,6 +130,70 @@ button{
 <div id="result">
 結果がここに表示されます
 </div>
+
+<hr>
+
+<div class="calculationHeader">
+    <h2>計算</h2>
+
+    <label for="mainFormula">
+        計算式：
+    </label>
+
+    <input
+        id="mainFormula"
+        type="text"
+placeholder="例：-36.39*x+6.82"
+    >
+</div>
+
+<table>
+<thead>
+<tr>
+    <th>No.</th>
+    <th>質量(g)</th>
+    <th>結果</th>
+    <th>削除</th>
+</tr>
+</thead>
+
+<tbody id="pressureBody">
+<tr>
+    <td>1</td>
+
+    <td>
+        <input
+            class="pressure"
+            type="number"
+            step="any"
+        >
+    </td>
+
+    <td class="resultCell">-</td>
+
+    <td>
+        <button onclick="deletePressureRow(this)">
+            削除
+        </button>
+    </td>
+</tr>
+</tbody>
+</table>
+
+
+<button onclick="addPressureRow()">
+行追加
+</button>
+
+<button onclick="clearPressureData()">
+全データ削除
+</button>
+
+<button onclick="calculatePressure()">
+計算実行
+</button>
+
+
 
 <script>
 
@@ -450,7 +543,7 @@ margin-top:10px;
 気温：20～24℃<br>
 湿度：40～60％<br>
 風速：2～4m/s<br>
-雨量：0mm<br><br>
+降水量：0mm<br><br>
 
 ※一般的に快適とされる条件を
 40点満点として評価しています。
@@ -460,12 +553,160 @@ margin-top:10px;
     `;
 }
 
-</script>
+function addPressureRow(){
 
+    const body =
+        document.getElementById("pressureBody");
+
+    const row =
+        document.createElement("tr");
+
+    row.innerHTML = `
+        <td>${body.rows.length + 1}</td>
+
+        <td>
+            <input class="pressure"
+                   type="number"
+                   step="any">
+        </td>
+
+        <td class="resultCell">-</td>
+
+        <td>
+            <button onclick="deletePressureRow(this)">
+                削除
+            </button>
+        </td>
+    `;
+
+    body.appendChild(row);
+}
+
+function updatePressureNumbers(){
+
+    const rows =
+        document.querySelectorAll("#pressureBody tr");
+
+    rows.forEach((row,index)=>{
+        row.cells[0].textContent = index + 1;
+    });
+}
+
+function deletePressureRow(button){
+
+    const rows =
+        document.querySelectorAll("#pressureBody tr");
+
+    if(rows.length === 1){
+        alert("最低1行は必要です");
+        return;
+    }
+
+    button.closest("tr").remove();
+
+    updatePressureNumbers();
+}
+
+
+function clearPressureData(){
+
+    if(!confirm("計算データをすべて削除しますか？")){
+        return;
+    }
+
+    const body =
+        document.getElementById("pressureBody");
+
+    body.innerHTML = `
+        <tr>
+            <td>1</td>
+
+            <td>
+                <input
+                    class="pressure"
+                    type="number"
+                    step="any"
+                >
+            </td>
+
+            <td class="resultCell">-</td>
+
+            <td>
+                <button onclick="deletePressureRow(this)">
+                    削除
+                </button>
+            </td>
+        </tr>
+    `;
+
+    document.getElementById("mainFormula").value = "";
+}
+
+function calculatePressure(){
+
+    const formula =
+        document.getElementById("mainFormula").value.trim();
+
+    const rows =
+        document.querySelectorAll("#pressureBody tr");
+
+    if(formula === ""){
+        alert("計算式を入力してください");
+        return;
+    }
+
+if(!/^[0-9x+\-*/().\s]+$/.test(formula)){
+        alert("計算式に使用できない文字があります");
+        return;
+    }
+
+    rows.forEach(row => {
+
+        const input =
+            row.querySelector(".pressure");
+
+        const resultCell =
+            row.querySelector(".resultCell");
+
+        if(input.value.trim() === ""){
+            resultCell.textContent = "未入力";
+            return;
+        }
+
+        const pressure = Number(input.value);
+
+        if(!Number.isFinite(pressure)){
+            resultCell.textContent = "入力エラー";
+            return;
+        }
+
+        try{
+
+const expression =
+    formula.replace(/x/g, "(" + pressure + ")");
+
+            const result =
+                Function(
+                    '"use strict"; return (' + expression + ')'
+                )();
+
+            if(typeof result !== "number" ||
+               !Number.isFinite(result)){
+                throw new Error("計算エラー");
+            }
+
+            resultCell.textContent =
+                Number(result.toPrecision(12));
+
+        }catch(error){
+
+            resultCell.textContent = "式エラー";
+
+        }
+    });
+}
+
+</script>
 </body>
 </html>
 
-けんきゅうけっか
-10cm  38,47,66,99,119,187,97,22,249,252,356,382,374,556,458,94,342,721,47,82,111,164
-30cm  12,54,58,114,133,66,73,138,73,77,69,104,165,123,112,86,247,364,209,82,60,60
-50cm  83,70,58,81,139,100,156, 60,72,99,87,72,72,69,112,70,64,70,43
